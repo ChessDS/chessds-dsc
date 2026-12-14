@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import dataclasses
+
 import chess
 import numpy as np
 import pytest
@@ -74,6 +76,8 @@ def test_presets_and_parameter_count():
         assert count_parameters(DSCModel(DSCConfig.preset("23m"))) == 22_538_566
         assert count_parameters(DSCModel(DSCConfig.preset("79m"))) == 77_053_254
         assert count_parameters(DSCModel(DSCConfig.preset("150m"))) == 150_907_206
+        # 314,623,558 parameters plus 22 blocks x 2 norms x 32 query / key gains
+        assert count_parameters(DSCModel(DSCConfig.preset("315m"))) == 314_624_966
     with pytest.raises(KeyError):
         DSCConfig.preset("500m")
     assert DSCConfig.from_dict(TINY.to_dict()) == TINY
@@ -81,3 +85,30 @@ def test_presets_and_parameter_count():
         DSCConfig.from_dict({**TINY.to_dict(), "bogus": 1})
     with pytest.raises(ValueError):
         DSCConfig(width=100, n_layers=1)
+
+
+def test_qk_norm_blocks():
+    """The 315M size normalises queries and keys; the October sizes are unchanged."""
+    cfg = dataclasses.replace(TINY, qk_norm=True)
+    torch.manual_seed(0)
+    model = DSCModel(cfg)
+    with torch.no_grad():
+        for p in model.parameters():
+            p.normal_(std=0.2)
+    model.eval()
+    names = set(model.state_dict())
+    assert {"blocks.0.q_norm.weight", "blocks.0.k_norm.weight"} <= names
+    assert not any(".q_norm.bias" in n or ".k_norm.bias" in n for n in names)
+    assert not any("q_norm" in n or "k_norm" in n for n in tiny_model().state_dict())
+    # A configuration written before this field existed still loads, without the norms.
+    legacy = {k: v for k, v in TINY.to_dict().items() if k not in ("qk_norm", "qk_norm_eps")}
+    assert DSCConfig.from_dict(legacy) == TINY
+    assert DSCConfig.from_dict(cfg.to_dict()) == cfg
+    kw = inputs([boards_after("e4 e5 Nf3 Nc6")])
+    with torch.no_grad():
+        p0, w0 = model(**kw)
+        model.blocks[0].q_norm.weight.mul_(3.0)
+        p1, _ = model(**kw)
+    legal = kw["legal"][0]
+    assert torch.isfinite(p0[0][legal]).all() and torch.isfinite(w0).all()
+    assert not torch.allclose(p0[0][legal], p1[0][legal])

@@ -2,6 +2,8 @@
 
 These downloads are not Apple-notarized, so macOS blocks them until you allow the download yourself, and some chess GUIs (HIARCS Chess Explorer) give up before a first launch finishes. Only do this for a download you trust. Keep the entire extracted folder together.
 
+The December Apple silicon downloads need macOS 26 or later; the Intel Mac downloads need macOS 10.13.6 or later.
+
 1. Extract the ZIP (double-click it).
 2. Open Terminal (Applications → Utilities → Terminal), paste the line for your model, press Return, and wait until it prints `bestmove` and returns to the prompt (10 to 20 seconds). The line clears the download quarantine for that folder only and runs the engine once so macOS finishes checking its files; no system setting changes.
 
@@ -41,7 +43,19 @@ These downloads are not Apple-notarized, so macOS blocks them until you allow th
   cd ~/Downloads/dsc-150m-fen-0.1.0-macos-arm64 && xattr -dr com.apple.quarantine . && printf 'uci\nisready\nposition startpos\ngo\nquit\n' | ./dsc-150m-fen
   ```
 
-   If you extracted the ZIP somewhere other than Downloads, replace the folder after `cd` with yours: type `cd `, drag the folder from Finder into Terminal, press Return, then run the rest of the line from `xattr` on.
+- DSC-315M:
+
+  ```
+  cd ~/Downloads/dsc-315m-1-macos-arm64 && xattr -dr com.apple.quarantine . && printf 'uci\nisready\nposition startpos\ngo\nquit\n' | ./dsc-315m
+  ```
+
+- DSC-315M-FEN:
+
+  ```
+  cd ~/Downloads/dsc-315m-fen-1-macos-arm64 && xattr -dr com.apple.quarantine . && printf 'uci\nisready\nposition startpos\ngo\nquit\n' | ./dsc-315m-fen
+  ```
+
+   On an Intel Mac the folder name ends in `macos-x64`. If you extracted the ZIP somewhere other than Downloads, replace the folder after `cd` with yours: type `cd `, drag the folder from Finder into Terminal, press Return, then run the rest of the line from `xattr` on.
 
 3. In your chess GUI (HIARCS: Preferences → Engines → Add), select the executable named like the model, for example `dsc-23m-fen`, inside the extracted folder. The ZIP and the folder itself are not engines.
 

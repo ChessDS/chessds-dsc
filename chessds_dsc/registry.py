@@ -11,8 +11,8 @@ base. ``CHESSDS_DSC_URL_TEMPLATE`` can change the layout (placeholders ``{base}`
 are verified against the sha256 recorded here before they are used, and cached under
 ``$CHESSDS_DSC_CACHE`` (default ``~/.cache/chessds-dsc``).
 
-Only the models listed here can be downloaded by name; larger private models are not part of
-this registry. Any weights file in the DSC format can still be loaded from a local path.
+Only the models listed here can be downloaded by name. Any weights file in the DSC format can
+still be loaded from a local path.
 """
 
 from __future__ import annotations
@@ -32,14 +32,14 @@ DEFAULT_BASE_URL: str | None = "https://huggingface.co/ChessDS"
 # repository per model (base "https://huggingface.co/<organisation>") and, with another base,
 # a mirror that copies the same paths.
 DEFAULT_URL_TEMPLATE = "{base}/{repo}/resolve/{revision}/{file}"
-REGISTRY_VERSION = "2026-10-20"  # bump whenever an entry is added or its files change
+REGISTRY_VERSION = "2026-12-10"  # bump whenever an entry is added or its files change
 
 
 @dataclass(frozen=True)
 class ModelEntry:
     id: str
     aliases: tuple[str, ...]
-    size: str  # "23m", "79m", "150m"
+    size: str  # "23m", "79m", "150m", "315m"
     mode: str  # "history" or "strict"
     parameters: int
     weights: str  # file name, unique across models; carries the artifact version
@@ -59,9 +59,9 @@ class ModelEntry:
         return self.repo or self.id
 
 
-# Hashes are those of the released files (docs/dsc_release/release_v1/manifest.json). Every model
-# is the completed fine-tune (step 17,454) of an extended training run. The public id is the
-# model's name; the -h / -s / -strict aliases are the pre-release ids. Files are fetched from
+# The hashes are those of the files published on Hugging Face. Every model is the completed
+# fine-tune (step 17,454) of its training run. The public id is the model's name; the
+# -h / -s / -strict aliases are the pre-release ids. Files are fetched from
 # https://huggingface.co/ChessDS/<repo>/resolve/v1/.
 MODELS: tuple[ModelEntry, ...] = (
     ModelEntry(
@@ -126,7 +126,7 @@ MODELS: tuple[ModelEntry, ...] = (
         config="dsc-150m-v1.json",
         weights_sha256="66b21d7882bb3fb9737bc798e709671325838e5469ed6bfcf114b3abbcb48e24",
         config_sha256="6916d0ed2b33a4f41c71e704bd23f3ebd6676759d70d5e3b009a6a39d3315e42",
-        description="150M, uses the previous 7 positions; the most accurate model",
+        description="150M, uses the previous 7 positions",
         repo="DSC-150M",
     ),
     ModelEntry(
@@ -139,8 +139,34 @@ MODELS: tuple[ModelEntry, ...] = (
         config="dsc-150m-fen-v1.json",
         weights_sha256="6392b549d635b85b2a7615f5fffeadf29aebc67f6da869352b4411ff558c19d3",
         config_sha256="c0d3462dbd6ade150ed81c9556329ce8218050eb2fe06c34b4a9062b8d3f1944",
-        description="150M FEN: no previous positions; the most accurate FEN model",
+        description="150M FEN: no previous positions",
         repo="DSC-150M-FEN",
+    ),
+    ModelEntry(
+        id="dsc-315m",
+        aliases=("dsc-315m-h", "315m", "315m-h", "dsc-315m-history"),
+        size="315m",
+        mode="history",
+        parameters=314_624_966,
+        weights="dsc-315m-v1.safetensors",
+        config="dsc-315m-v1.json",
+        weights_sha256="78f1fe143b33bdcb4731908de7ec319a6732b202d8f143b3c4424894ba0e2f03",
+        config_sha256="12e79ef96b01566fb8729713ff4dda75925f8200282ceb1d095cf55b8da991ab",
+        description="315M, uses the previous 7 positions; the most accurate model",
+        repo="DSC-315M",
+    ),
+    ModelEntry(
+        id="dsc-315m-fen",
+        aliases=("dsc-315m-s", "315m-fen", "315m-s", "dsc-315m-strict", "315m-strict"),
+        size="315m",
+        mode="strict",
+        parameters=314_624_966,
+        weights="dsc-315m-fen-v1.safetensors",
+        config="dsc-315m-fen-v1.json",
+        weights_sha256="dc547f7df04aec2ce4754ba04ed7f960feba87a21ebf79cc153c9c1c3ff81d63",
+        config_sha256="5d7a40f98e81340b932a8952059fa7624356188fd466a817c68596669fa7288e",
+        description="315M FEN: no previous positions; the most accurate FEN model",
+        repo="DSC-315M-FEN",
     ),
 )
 

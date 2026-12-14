@@ -138,7 +138,7 @@ def test_corrupt_download_is_not_installed(served_registry):
 
 def test_registry_has_no_private_models():
     for entry in registry.MODELS:
-        assert "500" not in entry.id and entry.size in ("23m", "79m", "150m")
+        assert "500" not in entry.id and entry.size in ("23m", "79m", "150m", "315m")
         assert len(entry.weights_sha256) == 64 and len(entry.config_sha256) == 64
     names = [f for e in registry.MODELS for f, _ in e.files]
     assert len(names) == len(set(names)), "artifact file names must be unique across models"

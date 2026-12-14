@@ -25,25 +25,25 @@ All variants share these defaults. Repetition flags come from a complete move st
 
 Pretraining: 1,620,000,768 sampled positions from Lichess games (October 2024–December 2025, both players 2200+, CC0) and The Week in Chess over-the-board games; moves made with under 30 seconds remaining were excluded as Lichess targets. Fine-tuning: 71,491,584 positions, two passes through 437,051 classical over-the-board games with both players 2400+. Evaluation games were excluded from training by fingerprint.
 
-Every move is scored. eval91: 81,939 classical 2400+ games, 6,698,641 moves; two of 81,941 games omitted (one cannot be replayed, one starts from a set-up position). F0b: 1,260 classical 2400+ games, 110,215 moves, TWIC issues 1661–1665 (September 1–October 5, 2026), played after all training games. “Real” means each player's recorded rating.
+Every move is scored. Held-out set: 81,939 classical 2400+ games, 6,698,641 moves; two of 81,941 games omitted (one cannot be replayed, one starts from a set-up position). F0b: 1,260 classical 2400+ games, 110,215 moves, TWIC issues 1661–1665 (September 1–October 5, 2026), played after all training games. “Real” means each player's recorded rating.
 
 | Set / ratings, history | Model or difference | top-1 | top-3 | log loss |
 |---|---|---:|---:|---:|
-| eval91 / real, no history | DSC-150M-FEN | 61.84% | 89.19% | 1.0633 |
-| eval91 / real, no history | Maia-3 79M | 55.73% | 84.95% | 1.2798 |
-| eval91 / real, no history | Maia-3 23M | 54.11% | 83.78% | 1.3319 |
-| eval91 / real, no history | DSC − Maia-3 79M [95% CI] | +6.11 pp [+6.07, +6.14] | +4.24 pp [+4.21, +4.26] | -0.2165 [-0.2172, -0.2158] |
-| eval91 / 2578, no history | DSC-150M-FEN | 61.76% | 89.14% | 1.0663 |
-| eval91 / 2578, no history | Maia-3 79M | 55.91% | 85.09% | 1.2743 |
-| eval91 / 2578, no history | Maia-3 23M | 54.15% | 83.86% | 1.3282 |
-| eval91 / 2578, no history | DSC − Maia-3 79M [95% CI] | +5.85 pp [+5.82, +5.89] | +4.05 pp [+4.03, +4.08] | -0.2080 [-0.2088, -0.2073] |
+| Held-out / real, no history | DSC-150M-FEN | 61.84% | 89.19% | 1.0633 |
+| Held-out / real, no history | Maia-3 79M | 55.73% | 84.95% | 1.2798 |
+| Held-out / real, no history | Maia-3 23M | 54.11% | 83.78% | 1.3319 |
+| Held-out / real, no history | DSC − Maia-3 79M [95% CI] | +6.11 pp [+6.07, +6.14] | +4.24 pp [+4.21, +4.26] | -0.2165 [-0.2172, -0.2158] |
+| Held-out / 2578, no history | DSC-150M-FEN | 61.76% | 89.14% | 1.0663 |
+| Held-out / 2578, no history | Maia-3 79M | 55.91% | 85.09% | 1.2743 |
+| Held-out / 2578, no history | Maia-3 23M | 54.15% | 83.86% | 1.3282 |
+| Held-out / 2578, no history | DSC − Maia-3 79M [95% CI] | +5.85 pp [+5.82, +5.89] | +4.05 pp [+4.03, +4.08] | -0.2080 [-0.2088, -0.2073] |
 | F0b / 2578, no history | DSC-150M-FEN | 60.85% | 88.61% | 1.0899 |
 | F0b / 2578, no history | Maia-3 79M | 55.14% | 84.27% | 1.3065 |
 | F0b / 2578, no history | Maia-3 23M | 53.26% | 83.17% | 1.3619 |
 
 Maia-3 used the same positions, ratings and history; it has no time-control or rating-system input. FIDE ratings were passed without conversion. DSC was fine-tuned on classical over-the-board games; Maia-3 was trained on Lichess. Intervals are paired whole-game bootstrap 95% intervals (2,000 resamples, position-weighted). Fixed-2578 rows also use classical / FIDE / over the board for DSC. F0b has no recorded-rating evaluation for this model.
 
-The eval91 scores of DSC-150M-FEN and the Maia-3 eval91 references were computed in fp32 with TF32 off on the same GPU type (NVIDIA RTX PRO 4500). The DSC F0b scores were computed in fp32 on the training instances' NVIDIA A100 GPUs, and the Maia-3 F0b references on Apple silicon (MPS).
+The held-out scores of DSC-150M-FEN and the Maia-3 held-out references were computed in fp32 with TF32 off on the same GPU type (NVIDIA RTX PRO 4500). The DSC F0b scores were computed in fp32 on the training instances' NVIDIA A100 GPUs, and the Maia-3 F0b references on Apple silicon (MPS).
 
 ## Usage
 

@@ -23,7 +23,7 @@ import importlib
 from .constants import DEFAULT_ELO
 from .registry import MODELS, ModelEntry, resolve
 
-__version__ = "0.1.0"
+__version__ = "1"
 
 # torch is imported only when one of these names is first used, so that ``dsc-uci`` and the
 # standalone engines answer ``uci`` immediately (a chess GUI's start-up limit is a few seconds,

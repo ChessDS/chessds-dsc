@@ -48,8 +48,10 @@ the move list whenever ``position startpos moves ...`` supplies the whole game, 
 from __future__ import annotations
 
 import argparse
+import os
 import sys
 import threading
+import time
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import TYPE_CHECKING
@@ -176,6 +178,56 @@ def percent(p: float) -> str:
     import numpy as np
 
     return np.format_float_positional(value, precision=2, fractional=False, trim="-")
+
+
+def stdin_lines():
+    """The lines of standard input, read so that no thread waits inside a blocking read on Windows.
+
+    On Windows, while one thread waits in a blocking read of a pipe, other threads can stall on
+    calls that touch the same handle (loading libraries, starting Stockfish), until a line
+    arrives. Chess GUIs keep standard input open and silent while the engine works, so the first
+    analysis would hang. There the engine asks the pipe how many bytes are waiting
+    (PeekNamedPipe) and reads only those; at a console it waits for a key before reading a line.
+    Elsewhere it reads standard input as usual."""
+    if sys.platform != "win32":
+        yield from sys.stdin
+        return
+    import ctypes
+    import msvcrt
+    from ctypes import wintypes
+
+    kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    fd = sys.stdin.fileno()
+    handle = msvcrt.get_osfhandle(fd)
+    file_type = kernel32.GetFileType(wintypes.HANDLE(handle))
+    if file_type == 2:  # FILE_TYPE_CHAR: a console
+        while True:
+            if msvcrt.kbhit():
+                line = sys.stdin.readline()
+                if not line:
+                    return
+                yield line
+            else:
+                time.sleep(0.01)
+    if file_type != 3:  # not a pipe (a file): ordinary reads finish at once
+        yield from sys.stdin
+        return
+    available = wintypes.DWORD()
+    pending = b""
+    while True:
+        if not kernel32.PeekNamedPipe(
+            wintypes.HANDLE(handle), None, 0, None, ctypes.byref(available), None
+        ):
+            break  # the writer closed the pipe
+        if not available.value:
+            time.sleep(0.005)
+            continue
+        pending += os.read(fd, available.value)
+        while b"\n" in pending:
+            line, pending = pending.split(b"\n", 1)
+            yield line.decode("utf-8", errors="replace") + "\n"
+    if pending:
+        yield pending.decode("utf-8", errors="replace")
 
 
 @dataclass
@@ -598,8 +650,7 @@ class Engine:
         self.send(f"bestmove {move or '0000'}")
 
     def run(self, stream=None) -> None:
-        stream = stream or sys.stdin
-        for raw in stream:
+        for raw in stdin_lines() if stream is None else stream:
             line = raw.strip()
             if not line:
                 continue
@@ -680,6 +731,16 @@ def main_150m(argv=None) -> None:
 def main_150m_fen(argv=None) -> None:
     """``dsc-150m-fen``: the 150M FEN (no-history) model, most probable move."""
     _preset("dsc-150m-fen", argv)
+
+
+def main_315m(argv=None) -> None:
+    """``dsc-315m``: the 315M history model, most probable move, history from the move list."""
+    _preset("dsc-315m", ["--use-uci-history", *(argv if argv is not None else sys.argv[1:])])
+
+
+def main_315m_fen(argv=None) -> None:
+    """``dsc-315m-fen``: the 315M FEN (no-history) model, most probable move."""
+    _preset("dsc-315m-fen", argv)
 
 
 if __name__ == "__main__":

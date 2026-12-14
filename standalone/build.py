@@ -60,8 +60,13 @@ for d in md.distributions():
         sources = [homepage]
     files = []
     for f in d.files or []:
+        parts = pathlib.PurePosixPath(str(f)).parts
+        # Bytecode and caches are never licence texts (and record build paths).
+        if {"__pycache__", ".pytest_cache", ".mypy_cache", ".ruff_cache"} & set(parts) \
+                or parts[-1].endswith((".pyc", ".pyo")):
+            continue
         if any(p.lower().startswith(("license", "licence", "copying", "notice", "copyright"))
-               for p in pathlib.PurePosixPath(str(f)).parts):
+               for p in parts):
             path = pathlib.Path(d.locate_file(f))
             if path.is_file():
                 files.append({"installed": str(path.resolve()), "relative": str(f)})
@@ -82,6 +87,25 @@ print(json.dumps({"entry": asdict(resolve(sys.argv[1])), "package_version": __ve
 
 class BuildError(RuntimeError):
     """A failed release precondition; existing output is never replaced."""
+
+
+CACHE_PARTS = {"__pycache__", ".pytest_cache", ".mypy_cache", ".ruff_cache"}
+LICENCE_WORDS = ("license", "licence", "copying", "notice", "copyright")
+
+
+def is_cache_file(relative: str) -> bool:
+    """Bytecode or a cache directory: never copied into third_party_licenses."""
+    parts = Path(relative).parts
+    return bool(CACHE_PARTS & set(parts)) or relative.endswith((".pyc", ".pyo"))
+
+
+def is_licence_text(relative: str) -> bool:
+    """A licence or notice text: named like one, or in a wheel's .dist-info/licenses folder."""
+    parts = [p.lower() for p in Path(relative).parts]
+    in_dist_info_licences = any(p.endswith(".dist-info") for p in parts) and any(
+        p in {"licenses", "licences"} for p in parts[:-1]
+    )
+    return parts[-1].startswith(LICENCE_WORDS) or in_dist_info_licences
 
 
 def sha256(path: Path) -> str:
@@ -298,11 +322,30 @@ def source_snapshot(bundle: Path, probe: dict, root: Path = PACKAGE_ROOT) -> Non
 
 
 def collect_licenses(bundle: Path, probe: dict, python_license: Path | None) -> None:
+    """Every listed distribution's licence files, without bytecode or caches; the build stops if
+    a distribution would be listed without a licence text."""
+    missing = [
+        f"{d['name']} {d['version']}"
+        for d in probe["dependencies"]
+        if not any(
+            is_licence_text(i["relative"])
+            for i in d["license_files"]
+            if not is_cache_file(i["relative"])
+        )
+    ]
+    if missing:
+        raise BuildError(
+            "no licence text in the installed files of: "
+            + ", ".join(missing)
+            + "; add the upstream text before building"
+        )
     licenses = bundle / "third_party_licenses"
     licenses.mkdir()
     for dist in probe["dependencies"]:
         name = dist["name"].replace("/", "_").replace("\\", "_")
         for item in dist["license_files"]:
+            if is_cache_file(item["relative"]):
+                continue
             parts = [
                 "_up_" if p == ".." else p
                 for p in Path(item["relative"]).parts
@@ -374,6 +417,14 @@ def make_archive(bundle: Path, archive: Path, tag: str) -> dict:
     return {"file": archive.name, "bytes": archive.stat().st_size, "sha256": sha256(archive)}
 
 
+# Measured on the December release binaries (Astra's review, 13 Dec 2026): Apple silicon's Python
+# framework and libraries declare macOS 26.0; the Intel build's, 10.13.6.
+MAC_REQUIREMENT = {
+    "macos-arm64": "This build needs macOS 26 or later.",
+    "macos-x64": "This build needs macOS 10.13.6 or later.",
+}
+
+
 def readme(model: str, executable: str, tag: str) -> str:
     text = f"""ChessDS {model} — standalone chess engine
 
@@ -395,6 +446,7 @@ third-party notices and versions are in third_party_licenses/.
 """
     if tag.startswith("macos"):
         text += (
+            f"\n{MAC_REQUIREMENT[tag]}\n"
             "\nThis macOS build is ad-hoc signed and not notarized, so macOS blocks it until you\n"
             "clear the download quarantine for this folder. Open Terminal and run, with this\n"
             "folder's path:\n"

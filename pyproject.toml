@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "chessds-dsc"
-version = "0.1.0"
+version = "1"
 description = "Inference package and UCI engine for the ChessDS DSC human chess move-prediction models"
 readme = "README.md"
 requires-python = ">=3.10"
@@ -45,6 +45,8 @@ dsc-79m = "chessds_dsc.uci:main_79m"
 dsc-79m-fen = "chessds_dsc.uci:main_79m_fen"
 dsc-150m = "chessds_dsc.uci:main_150m"
 dsc-150m-fen = "chessds_dsc.uci:main_150m_fen"
+dsc-315m = "chessds_dsc.uci:main_315m"
+dsc-315m-fen = "chessds_dsc.uci:main_315m_fen"
 
 [tool.setuptools.packages.find]
 include = ["chessds_dsc*"]

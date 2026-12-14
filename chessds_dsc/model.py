@@ -14,7 +14,9 @@ system and the venue, and an embedding of how many previous boards are present.
   learned square embedding by default: positional information comes from the attention bias.
 * ``n_layers`` pre-LayerNorm encoder blocks: multi-head self-attention with a dynamic geometric
   attention bias (a small network reads all tokens and emits a 64 x 64 logit offset per head,
-  through a projection shared by every layer), then a GELU MLP.
+  through a projection shared by every layer), then a GELU MLP. With ``qk_norm`` (the 315M size),
+  queries and keys are each normalised over each head's channels by a bias-free LayerNorm with one
+  learned gain per channel, shared across heads, computed in float32; values are not normalised.
 * Policy head: query (from-square) and key (to-square) projections give a 64 x 64 logit table; a
   linear read-out of the last-rank key vectors adds rook, bishop and knight promotion offsets.
   Logits are flattened in :func:`.encoding.move_index` order with ``-inf`` on illegal moves.
@@ -66,6 +68,8 @@ class DSCConfig:
     policy_dim: int | None = None  # None = encoder width
     wdl_hidden: int = 128
     square_embedding: bool = False  # learned absolute square embedding (off in every DSC model)
+    qk_norm: bool = False  # query / key normalisation in every block (the 315M size only)
+    qk_norm_eps: float = 1e-5
 
     def __post_init__(self) -> None:
         if self.width % self.head_dim != 0:
@@ -85,6 +89,7 @@ class DSCConfig:
             "23m": cls(width=512, n_layers=8),
             "79m": cls(width=1024, n_layers=8),
             "150m": cls(width=1024, n_layers=16),
+            "315m": cls(width=1280, n_layers=22, qk_norm=True),
         }
         if name not in presets:
             raise KeyError(f"unknown preset {name!r}; choose from {sorted(presets)}")
@@ -138,6 +143,12 @@ class GeometricBias(nn.Module):
         return torch.matmul(z, shared.to(z.dtype)).reshape(b, self.n_heads, N_SQUARES, N_SQUARES)
 
 
+def _qk_layer_norm(x: Tensor, ln: nn.LayerNorm) -> Tensor:
+    """Bias-free LayerNorm over the last (head channel) dimension in float32, cast back."""
+    w = ln.weight.to(torch.float32)
+    return F.layer_norm(x.to(torch.float32), ln.normalized_shape, w, None, ln.eps).to(x.dtype)
+
+
 class Block(nn.Module):
     """Pre-LayerNorm encoder block: biased self-attention, then a GELU MLP."""
 
@@ -153,6 +164,12 @@ class Block(nn.Module):
         self.ln2 = nn.LayerNorm(d)
         self.fc1 = nn.Linear(d, cfg.mlp_mult * d)
         self.fc2 = nn.Linear(cfg.mlp_mult * d, d)
+        if cfg.qk_norm:
+            self.q_norm = nn.LayerNorm(cfg.head_dim, eps=cfg.qk_norm_eps, bias=False)
+            self.k_norm = nn.LayerNorm(cfg.head_dim, eps=cfg.qk_norm_eps, bias=False)
+        else:
+            self.q_norm = None
+            self.k_norm = None
 
     def forward(self, x: Tensor, shared: Tensor) -> Tensor:
         b, n, d = x.shape
@@ -160,6 +177,9 @@ class Block(nn.Module):
         bias = self.gab(h, shared)
         qkv = self.qkv(h).reshape(b, n, 3, self.n_heads, self.head_dim).permute(2, 0, 3, 1, 4)
         q, k, v = qkv.unbind(0)
+        if self.q_norm is not None:
+            q = _qk_layer_norm(q, self.q_norm)
+            k = _qk_layer_norm(k, self.k_norm)
         a = F.scaled_dot_product_attention(q, k, v, attn_mask=bias.to(q.dtype))
         a = a.transpose(1, 2).reshape(b, n, d)
         x = x + self.proj(a)

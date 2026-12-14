@@ -2,40 +2,42 @@
 
 DSC is a family of neural networks that predict human chess moves, with a focus on master and grandmaster play. It independently reimplements and extends Chessformer, the architecture introduced by the Maia-3 team of Monroe, Eilender, Chalmers, Tang and Anderson ([paper](https://arxiv.org/abs/2605.19091), [code](https://github.com/CSSLab/maia3)), adding inputs for game context and available history. The models are trained on high-rated games and fine-tuned on classical over-the-board play, assigning a probability to every legal move from the position, ratings and game context.
 
-On 81,939 held-out classical games between players rated 2400+, DSC-150M predicts the move played 62.74% of the time, with the played move among its top three predictions 89.63% of the time, using recorded ratings and game history.
+On 81,939 held-out classical games between players rated 2400+, DSC-315M predicts the move played 64.03% of the time, with the played move among its top three predictions 90.39% of the time, using recorded ratings and game history.
 
-The three model sizes—23M, 79M and 150M—are named for their approximate parameter counts in millions. Each size has a main version that can read up to seven previous positions and a FEN version trained to work from the information in a single board position. Both use the ratings and game context you supply.
+The four model sizes—23M, 79M, 150M and 315M—are named for their approximate parameter counts in millions. Each size has a main version that can read up to seven previous positions and a FEN version trained to work from the information in a single board position. Both use the ratings and game context you supply.
 
-Version 0.1.0 provides a Python API and a UCI engine.
+Version 1 adds DSC-315M and DSC-315M-FEN to the Python API and the UCI engine.
 Code: [ChessDS/chessds-dsc](https://github.com/ChessDS/chessds-dsc). Weights: [Hugging Face](https://huggingface.co/ChessDS), downloaded from tag `v1`, verified by SHA-256 and cached.
 
 ## Accuracy
 
-Every move of eval91: 81,939 held-out classical over-the-board games between players rated 2400+, with recorded ratings. Main models receive history; FEN models do not. Maia-3 79M uses its released weights ([UofTCSSLab/Maia3-79M](https://huggingface.co/UofTCSSLab/Maia3-79M)) on the same moves and inputs.
+Every move of 81,939 held-out classical over-the-board games between players rated 2400+, with recorded ratings. Main models receive history; FEN models do not. Maia-3 79M uses its released weights ([UofTCSSLab/Maia3-79M](https://huggingface.co/UofTCSSLab/Maia3-79M)) on the same moves and inputs.
 
 | Model | History | Top-1 | Top-3 | Log loss |
 |---|---|---:|---:|---:|
+| DSC-315M | yes | 64.03% | 90.39% | 0.999 |
 | DSC-150M | yes | 62.74% | 89.63% | 1.038 |
 | DSC-79M | yes | 61.81% | 89.01% | 1.069 |
 | DSC-23M | yes | 60.55% | 88.14% | 1.110 |
+| DSC-315M-FEN | no | 62.94% | 89.85% | 1.030 |
 | DSC-150M-FEN | no | 61.84% | 89.19% | 1.063 |
 | DSC-79M-FEN | no | 60.97% | 88.60% | 1.091 |
 | DSC-23M-FEN | no | 59.67% | 87.69% | 1.134 |
 | Maia-3 79M | yes | 57.61% | 86.04% | 1.221 |
 | Maia-3 79M | no | 55.73% | 84.95% | 1.280 |
 
-DSC was fine-tuned on classical over-the-board games; Maia-3 was trained on Lichess games and received FIDE ratings unconverted. The model cards give intervals, fixed-rating results and F0b, a held-out set played after all training data.
+DSC was fine-tuned on classical over-the-board games; Maia-3 was trained on Lichess games and received FIDE ratings unconverted. The model cards give intervals and results on games played after all training data.
 
-ChessDS's full result and move-prediction models combine neural outputs with Stockfish evaluations and other features. The full move predictor achieves higher accuracy than standalone neural move prediction. These full models are separate from this package.
+ChessDS's full move and result models combine neural outputs, including DSC-315M's, with Stockfish evaluations and other features, and are more accurate than any network alone. They are released at the same time, separately from this package, as ChessDS CHOMP (Chess Human Outcome and Move Prediction), a UCI engine under GPL-3.0-or-later: https://huggingface.co/ChessDS/chessds-chomp.
 
 ## Install and quickstart
 
-[Standalone UCI downloads](https://github.com/ChessDS/chessds-dsc/releases/tag/v0.1.0) are available for Windows x64, Linux x64, Apple silicon Mac and Intel Mac. Each includes one model and its runtime; extract the whole folder and select its named executable in your chess GUI. No separate Python installation is required. Mac users: before adding the engine, run the one Terminal line on the [first-run page](https://github.com/ChessDS/chessds-dsc/blob/main/standalone/MACOS_FIRST_RUN.md); it clears Apple's download quarantine for the extracted folder and starts the engine once.
+Standalone UCI downloads are available for Windows x64, Linux x64, Apple silicon Mac and Intel Mac: DSC-315M and DSC-315M-FEN on Hugging Face ([DSC-315M](https://huggingface.co/ChessDS/DSC-315M/tree/v1), [DSC-315M-FEN](https://huggingface.co/ChessDS/DSC-315M-FEN/tree/v1); files `dsc-315m-1-<platform>.zip` and `dsc-315m-fen-1-<platform>.zip`, `.tar.gz` for Linux), and the 23M, 79M and 150M models in [release v0.1.0](https://github.com/ChessDS/chessds-dsc/releases/tag/v0.1.0) on GitHub. Each includes one model and its runtime; extract the whole folder and select its named executable in your chess GUI. No separate Python installation is required. The December Apple silicon downloads need macOS 26 or later; the Intel Mac downloads need macOS 10.13.6 or later. Mac users: before adding the engine, run the one Terminal line on the [first-run page](https://github.com/ChessDS/chessds-dsc/blob/main/standalone/MACOS_FIRST_RUN.md); it clears Apple's download quarantine for the extracted folder and starts the engine once.
 
 For the Python API, install from GitHub while PyPI publication is pending:
 
 ```bash
-pip install "git+https://github.com/ChessDS/chessds-dsc.git@v0.1.0"
+pip install "git+https://github.com/ChessDS/chessds-dsc.git@v1"
 ```
 
 Requires Python 3.10+, PyTorch 2.1+, python-chess, numpy and safetensors. CPU, CUDA and Apple MPS are supported; pass `device="cpu"` to `DSC.load` to select CPU.
@@ -66,6 +68,8 @@ move = select_move(pred.moves, temperature=0.8, top_p=0.95)
 | [DSC-79M-FEN](https://github.com/ChessDS/chessds-dsc/blob/main/model_cards/dsc-79m-fen.md) | `dsc-79m-fen` | 77.1M | none | 308 MB |
 | [DSC-150M](https://github.com/ChessDS/chessds-dsc/blob/main/model_cards/dsc-150m.md) | `dsc-150m` | 150.9M | up to 7 | 604 MB |
 | [DSC-150M-FEN](https://github.com/ChessDS/chessds-dsc/blob/main/model_cards/dsc-150m-fen.md) | `dsc-150m-fen` | 150.9M | none | 604 MB |
+| [DSC-315M](https://github.com/ChessDS/chessds-dsc/blob/main/model_cards/dsc-315m.md) | `dsc-315m` | 314.6M | up to 7 | 1.26 GB |
+| [DSC-315M-FEN](https://github.com/ChessDS/chessds-dsc/blob/main/model_cards/dsc-315m-fen.md) | `dsc-315m-fen` | 314.6M | none | 1.26 GB |
 
 FEN models are trained to predict from a single board position. Their name comes from FEN (Forsyth–Edwards Notation), the format used to describe that position. They use the position, side to move, castling rights, en passant square and halfmove clock, plus the players' ratings and game context you supply and, optionally, whether the position has occurred before, which a FEN does not record. They never use previous positions. Omitted ratings default to 2578 for each player, the average rating in the GM-level classical fine-tuning set. Omitted game context defaults to classical and FIDE.
 The main and FEN variants have separately trained weights. Model-id aliases (`-h`, `-history`, `-s`, `-strict`, and bare sizes such as `23m`) remain; the FEN variant's API `mode` is `strict`.
@@ -120,10 +124,14 @@ For a history-free Maia-3 setup, use a FEN model. For history, use a main preset
 | `maia3-uci --device cpu` | `dsc-uci --device cpu` |
 | `maia3-cache --model maia3-23m` | `dsc-cache --model dsc-23m-fen` (or `dsc-23m` for history) |
 
+## Thanks
+
+ChessDS builds on the work of others: the Maia team, the Leela Chess Zero project, the Stockfish developers, Lichess and its players, Mark Crowther's The Week in Chess, and the open-source projects these models run on, among them LightGBM, PyTorch and python-chess. Thank you. None of them made, reviewed or endorsed this release.
+
 ## Licences, attribution and citation
 
 Code: [GPL-3.0-or-later](https://github.com/ChessDS/chessds-dsc/blob/main/LICENSE), including when distributed in combination with python-chess, which uses the same licence. Redistribution must meet the GPL's terms, including its corresponding-source requirements; installing a dependency with pip does not remove those obligations.
-Weights: [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), with attribution to Albert W. Hamood / ChessDS, a licence link and an indication of changes. The weights can be used independently of this package.
+Weights: copyright 2026 Albert W. Hamood (ChessDS, https://chessds.com), licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/); attribution: "Albert W. Hamood / ChessDS", with a link to https://chessds.com/, a licence link and an indication of changes. The weights can be used independently of this package.
 DSC independently reimplements and extends the Chessformer architecture, introduced by Maia-3 ([paper](https://arxiv.org/abs/2605.19091), [code](https://github.com/CSSLab/maia3), [models](https://huggingface.co/collections/MaiaChess/maia3), [maiachess.com](https://maiachess.com)), with inputs for time control, rating system, venue and history availability. It was trained on Lichess games (2200+, CC0) and The Week in Chess, then fine-tuned on classical over-the-board games. No Maia-3 code, weights or outputs were used to build or train DSC. The released Maia-3 weights were run only to produce the comparison rows; the Maia-3 code (AGPL-3.0) is neither included in nor required by this package.
 
 If you use DSC, please cite the Chessformer paper, as its authors ask, and DSC:
@@ -152,5 +160,6 @@ note={Weights: \url{https://huggingface.co/ChessDS}; code: \url{https://github.c
 ## Limitations
 
 - Evaluated on classical games at 2400+; not evaluated below 2400 or on other time controls.
+- The 315M models need about 2.5 GB of memory. On an Apple M1 Max CPU one position takes about 0.09 s, or 0.3 s in the default `likelihood-wdl` mode; no GPU is needed.
 - The raw WDL head is an auxiliary training output. Do not rely on it as a standalone game-result forecast; in our 23M tests it was less accurate than dedicated result models.
 - Standalone CPU checks passed on macOS arm64, Windows x64 and Linux x64; Intel Mac passed under Rosetta. Physical Intel Mac, consumer-machine GUI launch, Linux arm64, Python 3.10 and package inference on CUDA/MPS remain untested.

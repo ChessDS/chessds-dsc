@@ -2,8 +2,11 @@
 
 The player downloads an archive, extracts the whole folder, and selects the named executable
 in their chess GUI. The archive contains Python, the inference libraries and one model. It
-runs on the CPU and needs no Python installation, terminal commands, account or model download.
-Keep the executable, `_internal` directory and `models` directory together.
+runs on the CPU and needs no Python installation, account or model download. On Windows and
+Linux it needs no terminal command; on a Mac, the one first-run command in
+[MACOS_FIRST_RUN.md](MACOS_FIRST_RUN.md) clears the download quarantine before the first start.
+Keep the executable, `_internal` directory and `models` directory together. The December Apple
+silicon downloads need macOS 26 or later; the Intel Mac downloads need macOS 10.13.6 or later.
 
 These are maintainer build instructions. A successful build is a local candidate, not a public
 release. Verify the extracted archive on its target system before offering it for download.

@@ -147,6 +147,59 @@ def run_session(engine: Path, cwd: Path, env: dict, timeout: float) -> dict:
     return result
 
 
+def live_check(engine: Path, cwd: Path, env: dict, timeout: float) -> dict:
+    """A session as a chess GUI drives it: one command at a time, standard input kept open and silent
+    while the engine works. The first ``go`` must answer without another command arriving. (On
+    Windows a blocking read of standard input stalled the engine's background loading until the
+    next line; 12 Dec 2026.)"""
+    process = subprocess.Popen([str(engine)], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                               stderr=subprocess.DEVNULL, text=True, encoding="utf-8", errors="replace",
+                               cwd=cwd, env=env)
+    lines: list[tuple[float, str]] = []
+    cond = threading.Condition()
+
+    def read() -> None:
+        for raw in process.stdout:
+            with cond:
+                lines.append((time.monotonic(), raw.rstrip("\r\n")))
+                cond.notify_all()
+
+    threading.Thread(target=read, daemon=True).start()
+
+    def send(line: str) -> None:
+        process.stdin.write(line + "\n")
+        process.stdin.flush()
+
+    def wait(prefix: str, limit: float) -> float | None:
+        t0 = time.monotonic()
+        with cond:
+            ok = cond.wait_for(lambda: any(t.startswith(prefix) for _, t in lines), timeout=limit)
+        return round(time.monotonic() - t0, 3) if ok else None
+
+    out: dict = {}
+    try:
+        send("uci")
+        out["uciok_seconds"] = wait("uciok", limit=timeout)
+        send("isready")
+        out["readyok_seconds"] = wait("readyok", limit=timeout)
+        send("position startpos moves e2e4")
+        send("go")
+        out["first_bestmove_seconds"] = wait("bestmove", limit=timeout)
+        with cond:
+            out["bestmove"] = next((t for _, t in lines if t.startswith("bestmove")), None)
+        send("quit")
+        out["returncode"] = process.wait(timeout=30)
+    except Exception as exc:  # noqa: BLE001 - recorded
+        out["error"] = f"{type(exc).__name__}: {exc}"
+    finally:
+        if process.poll() is None:
+            process.kill()
+    out["pass"] = bool(out.get("uciok_seconds") is not None and out.get("readyok_seconds") is not None
+                       and out.get("first_bestmove_seconds") is not None and out.get("bestmove")
+                       and out["bestmove"] != "bestmove 0000" and out.get("returncode") == 0)
+    return out
+
+
 def protocol_checks(stdout: str) -> dict:
     import chess
 
@@ -251,6 +304,9 @@ def verify(engine: Path, receipt: Path, timeout: float = 90) -> int:
         with tempfile.TemporaryDirectory(prefix="dsc standalone check ") as tmp:
             work = Path(tmp)
             session = run_session(engine.resolve(), work, isolated_environment(work), timeout)
+        with tempfile.TemporaryDirectory(prefix="dsc standalone live check ") as tmp:
+            work = Path(tmp)
+            result["live"] = live_check(engine.resolve(), work, isolated_environment(work), timeout)
         result.update(session)
         result["protocol"] = protocol_checks(session["stdout"])
         result["pass"] = (
@@ -260,6 +316,7 @@ def verify(engine: Path, receipt: Path, timeout: float = 90) -> int:
             and not session["stdout_truncated"]
             and not session.get("stdin_error")
             and result["protocol"]["pass"]
+            and result["live"]["pass"]
         )
     except Exception as exc:
         result["error"] = f"{type(exc).__name__}: {exc}"
